@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Postmaster">
+<meta name="theme-color" content="#eceef3">
+<title>Postmaster</title>
+<link rel="apple-touch-icon" href="./icon-180.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #eceef3; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .over { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; font: 16px -apple-system, "Segoe UI", sans-serif; color: #23272f; }
+  .over[hidden] { display: none; }
+  #sheet { background: rgba(236,238,243,.55); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  .card { width: min(340px, 86vw); background: rgba(255,255,255,.82); border-radius: 30px; padding: 26px 24px 20px; box-shadow: 0 20px 60px rgba(40,50,70,.18); }
+  .card h2 { margin: 0 0 10px; font-size: 20px; }
+  .card p { margin: 8px 0; color: #4b5060; font-size: 15px; line-height: 1.35; }
+  .card button { display: block; width: 100%; margin-top: 10px; padding: 15px; border: 0; border-radius: 26px; font: 600 16px -apple-system, "Segoe UI", sans-serif; background: #e3e6ec; color: #23272f; }
+  .card button.main { background: #3f5670; color: #fff; }
+  #scan { background: #000; flex-direction: column; }
+  #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #frame { position: relative; width: 62vw; height: 62vw; max-width: 280px; max-height: 280px; border: 3px solid rgba(255,255,255,.9); border-radius: 28px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); }
+  #scanText { position: absolute; top: calc(env(safe-area-inset-top) + 40px); left: 0; right: 0; text-align: center; color: #fff; font-weight: 600; padding: 0 30px; }
+  #scanCancel { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 40px); padding: 14px 40px; border: 0; border-radius: 26px; font: 600 16px -apple-system, sans-serif; background: rgba(255,255,255,.9); }
+</style>
+<script src="./vendor/jsQR.js"></script>
+<script src="./engine.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/"
+} }
+</script>
+</head>
+<body>
+<div id="scan" class="over" hidden>
+  <video id="cam" playsinline muted></video><div id="frame"></div>
+  <div id="scanText">Point at the QR code on your computer.<br><small style="font-weight:500;opacity:.8">Phone and computer on the same Wi-Fi.</small></div>
+  <button id="scanCancel">Cancel</button>
+</div>
+<div id="sheet" class="over" hidden><div class="card"><h2 id="sheetTitle"></h2><div id="sheetBody"></div><div id="sheetBtns"></div></div></div>
+<input type="file" id="file" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff,.flac" hidden>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
