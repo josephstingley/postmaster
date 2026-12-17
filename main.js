@@ -169,7 +169,7 @@ backdrop = new THREE.Mesh(new THREE.PlaneGeometry(px(PW), px(PH)), bgMat);
 backdrop.position.z = BACK_Z; scene.add(backdrop);
 fitCamera();
 
-const state = { play: true, level: 1, sel: 'ig', src: 'mine', match: true };
+const state = { play: true, level: 1, sel: 'orig', src: 'mine', match: true };
 // a smooth, breathing pulse (no hard steps): a few slow waves added together
 const beat = t => 0.5 + 0.3 * Math.sin(t * 2.1) + 0.2 * Math.sin(t * 3.3 + 1.3);
 const taps = []; // light from the thumb
@@ -403,6 +403,7 @@ const knobMat = new THREE.MeshPhysicalMaterial({ color: 0x3f5670, roughness: 0.2
 const topOnMat = new THREE.MeshPhysicalMaterial({ color: 0x3f5670, roughness: 0.6, clearcoat: 0, envMapIntensity: 0.35 });
 const trackMat = new THREE.MeshPhysicalMaterial({ color: 0xd5d9e1, roughness: 0.55, clearcoat: 0.4, clearcoatRoughness: 0.3 });
 /* ================= Start: scan the QR code, or upload a file ================= */
+const FROM_PC = location.protocol === 'http:' && location.port === '5300';
 makeScreen('start', scr => {
   row(90, 74, () => label(195, 127, 350, 74, (ctx, w) => {
     ctx.letterSpacing = '5px'; text(ctx, 'POSTMASTER', w / 2 + 2, 24, 19, 700, INK); ctx.letterSpacing = '0px';
@@ -410,12 +411,16 @@ makeScreen('start', scr => {
   }));
   row(212, 270, () => {
     const g = glassPiece(195, 347, 350, 270, 44);
-    setPill(gesturePill(pill(g, 0, -80, 310, 70, () => {}), startScan), 'Scan QR code', true, { size: 19, weight: 600, onMat: knobMat });
-    setPill(gesturePill(pill(g, 0, -10, 310, 54, () => {}), enterCode), 'Enter code', false, { size: 16, weight: 600 });
+    // opened from the PC itself (http://<PC>:5300): one tap and you hear it, nothing to scan
+    if (FROM_PC) setPill(gesturePill(pill(g, 0, -50, 310, 96, () => {}), listenHere), 'Start listening', true, { size: 21, weight: 600, onMat: knobMat });
+    else {
+      setPill(gesturePill(pill(g, 0, -80, 310, 70, () => {}), startScan), 'Scan QR code', true, { size: 19, weight: 600, onMat: knobMat });
+      setPill(gesturePill(pill(g, 0, -10, 310, 54, () => {}), enterCode), 'Enter code', false, { size: 16, weight: 600 });
+    }
     flat(g, 0, 78, 320, 90, (ctx, w) => {
       text(ctx, 'Your phone and computer have to be on the', w / 2, 14, 13.5, 600, INK);
       text(ctx, "same Wi-Fi, or this won't work.", w / 2, 34, 13.5, 600, INK);
-      text(ctx, 'Open Postmaster on your computer to see the code.', w / 2, 66, 12, 500, GREY);
+      text(ctx, FROM_PC ? 'Make sure your computer is playing sound, not muted.' : 'Open Postmaster on your computer to see the code.', w / 2, 66, 12, 500, GREY);
     });
   });
   row(510, 168, () => {
@@ -1081,6 +1086,8 @@ function scanFrame() {
   } else if (scanN === 0) $('scanInfo').textContent = 'v' + APP_V + ' · waiting for the camera picture…';
   requestAnimationFrame(scanFrame);
 }
+// opened from the PC: connect straight to it
+function listenHere() { PM.unlock(); tryConnect(location.hostname + ':5310'); }
 // no camera needed: type the code the computer shows (1092 = 192.168.1.92)
 function enterCode() {
   const a = prompt('Type the code shown on your computer:', localStorage.pmCode || '');

@@ -5,7 +5,7 @@ class StreamIn extends AudioWorkletProcessor {
   constructor() {
     super();
     this.size = sampleRate * 4; this.L = new Float32Array(this.size); this.R = new Float32Array(this.size);
-    this.w = 0; this.r = 0; this.ratio = 1; this.ch = 2; this.started = false; this.target = 0.16 * sampleRate;
+    this.w = 0; this.r = 0; this.ratio = 1; this.ch = 2; this.started = false; this.target = 0.09 * sampleRate; // ~90 ms of cushion: short delay, still rides out Wi-Fi hiccups
     this.port.onmessage = e => {
       const m = e.data;
       if (m.hello) { this.ratio = m.rate / sampleRate; this.ch = m.ch; this.w = 0; this.r = 0; this.started = false; return; }
