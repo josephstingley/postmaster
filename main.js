@@ -374,7 +374,11 @@ const PLAT = [['orig', 'Original', 'Original', -8.2], ['ig', 'Instagram', 'On In
 // real numbers, measured from what you're hearing (engine.js); null until there's sound
 const ok = v => v != null && isFinite(v);
 function mixLufs() { const m = PM.mode ? PM.mixLufs() : null; return ok(m) ? m : null; }
-function lufsOn(id) { const m = mixLufs(); return m == null ? null : m + PM.platformDb(id); }
+function lufsOn(id) {
+  const m = mixLufs(); if (m == null) return null;
+  if (id === 'tt') return PM.sel === 'tt' && ok(PM.out.S) ? PM.out.S : m - 2.5; // TikTok: measured after its squash
+  return m + PM.platformDb(id);
+}
 const truePeak = () => ok(PM.mix.tp) && PM.mode ? PM.mix.tp : null;
 const gainRed = () => state.limOn && PM.mode ? PM.gr : 0;
 const selNow = () => state.src === 'ref' ? 'ig' : state.sel;
@@ -415,7 +419,7 @@ makeScreen('start', scr => {
   });
   row(490, 168, () => {
     const g = glassPiece(195, 574, 350, 168, 44);
-    setPill(gesturePill(pill(g, 0, -26, 310, 66, () => {}), pickFile), 'Upload a file', false, { size: 17, weight: 600 });
+    setPill(gesturePill(pill(g, 0, -26, 310, 66, () => {}), pickFile), 'Open a song', false, { size: 17, weight: 600 });
     flat(g, 0, 48, 320, 30, (ctx, w, h) => text(ctx, 'Plays right on your phone. No computer needed.', w / 2, h / 2, 12, 500, GREY));
   });
 });
@@ -1022,6 +1026,7 @@ function onTapEnd(e) {
 addEventListener('touchend', onTapEnd);
 addEventListener('click', onTapEnd);
 
+const APP_V = 4; // shown on screen, so we can tell which version the phone is running
 const $ = id => document.getElementById(id);
 function sheet(title, lines = [], buttons = []) { // a calm message card over the glass
   $('sheetTitle').textContent = title;
@@ -1071,21 +1076,32 @@ function scanFrame() {
     const m = code && code.data.match(/pc=([\d.]+:\d+)/);
     if (m) { stopScan(); return found(m[1]); }
     if (code) $('scanText').firstChild.textContent = "That's not the Postmaster code. ";
-  }
+    if (k % 15 === 0) $('scanInfo').textContent = 'v' + APP_V + ' · camera ' + vw + '×' + vh + ' · looking… (' + k + ')';
+  } else if (scanN === 0) $('scanInfo').textContent = 'v' + APP_V + ' · waiting for the camera picture…';
   requestAnimationFrame(scanFrame);
+}
+// backup: type the address shown on the computer
+function typeAddress() {
+  stopScan();
+  const a = prompt('Type the address shown under the QR code on your computer (like 192.168.1.92):', localStorage.pmLast || '');
+  if (!a) return;
+  const ip = a.trim().replace(/:\d+$/, '');
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return sheet('That address looks off', ['It should look like 192.168.1.92.'], [['OK', closeSheet, true]]);
+  found(ip + ':5310');
 }
 // step 1 after the scan: check the computer answers (no sound yet)
 function found(host) {
   sheet('Connecting to your computer…', ['One second.']);
-  setTimeout(() => PM.probe(host).then(() => sheet('Found your computer ✓', ['Tap to start listening.'],
-    [['Start listening', () => { PM.unlock(); tryConnect(host); }, true]])).catch(() => cantReach(host)), 600);
+  setTimeout(() => PM.probe(host).then(() => { localStorage.pmLast = host.split(':')[0]; sheet('Found your computer ✓', ['Tap to start listening.'],
+    [['Start listening', () => { PM.unlock(); tryConnect(host); }, true]]); }).catch(e => cantReach(host, e)), 600);
 }
-function cantReach(host) {
+function cantReach(host, e) {
   const ip = host.split(':')[0];
   sheet("Can't reach your computer", [
     'Your phone and computer have to be on the <b>same Wi-Fi</b>, or this won\'t work.',
     'Postmaster has to be <b>open on your computer</b>.',
-    '<b>First time?</b> Do the one-time iPhone setup, then scan again.'],
+    '<b>First time?</b> Do the one-time iPhone setup, then scan again.',
+    '<small style="color:#9a9fab">v' + APP_V + ' · ' + host + ' · ' + (e && e.message || 'no answer') + '</small>'],
     [['One-time setup', () => { window.open('http://' + ip + ':5311/', '_blank'); }],
      ['Try again', () => found(host), true], ['Close', closeSheet]]);
 }
@@ -1094,7 +1110,7 @@ function tryConnect(host) {
   sheet('Connecting to your computer…', ['One second.']);
   PM.connect(host).then(() => {
     closeSheet(); state.play = true; screens.listen.refresh(); if (current !== 'listen') go('listen');
-  }).catch(() => cantReach(host));
+  }).catch(e => cantReach(host, e));
 }
 PM.onDrop = () => {
   state.play = false; screens.listen.refresh();
@@ -1124,3 +1140,4 @@ PM.onStats = () => {
   }
 };
 $('scanCancel').onclick = stopScan;
+$('scanType').onclick = typeAddress;

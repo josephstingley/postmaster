@@ -55,8 +55,8 @@ class Limiter extends AudioWorkletProcessor {
     const iL = inp[0], iR = inp[1] || inp[0], oL = out[0], oR = out[1], N = oL.length, p = this.p;
     if (!p.on) { oL.set(iL); oR.set(iR); this.grMax = 0; this.report(N); return true; }
     const g = Math.pow(10, p.gain / 20), tpMargin = p.mode === 2 ? 0.5 : 0, c = Math.pow(10, (p.ceil - tpMargin) / 20);
-    const relMs = p.auto ? 120 : p.release, rel = 1 - Math.exp(-1 / (relMs / 1000 * sampleRate));
-    const L = this.L;
+    const relMs = p.auto ? 50 : p.release, rel = 1 - Math.exp(-1 / (relMs / 1000 * sampleRate));
+    const L = this.L; // Auto release is fast (50 ms), like Ableton's when you slam it
     for (let s = 0; s < N; s++) {
       const l = iL[s] * g, r = iR[s] * g;
       // the peak, with a rough guess at the peak between samples (true peak)
@@ -155,3 +155,21 @@ class Meter extends AudioWorkletProcessor {
   }
 }
 registerProcessor('meter', Meter);
+
+/* ---- TikTok's squash, from the research: soft knee, about -12 dB threshold, very high ratio, no make-up gain ---- */
+class Squash extends AudioWorkletProcessor {
+  constructor() { super(); this.env = 0; this.p = { thr: -12, ratio: 20, knee: 10, att: 0.003, rel: 0.1 }; this.port.onmessage = e => Object.assign(this.p, e.data); }
+  process(ins, outs) {
+    const inp = ins[0], out = outs[0]; if (!inp || !inp.length) return true;
+    const iL = inp[0], iR = inp[1] || inp[0], oL = out[0], oR = out[1], p = this.p;
+    const a = Math.exp(-1 / (p.att * sampleRate)), r = Math.exp(-1 / (p.rel * sampleRate)), k2 = p.knee / 2;
+    for (let i = 0; i < iL.length; i++) {
+      const x = 20 * Math.log10(Math.max(Math.abs(iL[i]), Math.abs(iR[i]), 1e-9)), d = x - p.thr;
+      const over = d <= -k2 ? 0 : d >= k2 ? d * (1 - 1 / p.ratio) : (1 - 1 / p.ratio) * (d + k2) * (d + k2) / (2 * p.knee);
+      this.env = over > this.env ? a * this.env + (1 - a) * over : r * this.env + (1 - r) * over;
+      const g = Math.pow(10, -this.env / 20); oL[i] = iL[i] * g; oR[i] = iR[i] * g;
+    }
+    return true;
+  }
+}
+registerProcessor('squash', Squash);

@@ -24,15 +24,15 @@ function build() {
   n.mixMeter = new AudioWorkletNode(ctx, 'meter', { numberOfOutputs: 0 });
   n.plat = ctx.createGain();
   n.dry = ctx.createGain(); n.wet = ctx.createGain(); n.wet.gain.value = 0;
-  n.tt = ctx.createDynamicsCompressor(); // TikTok's squash (close imitation for now)
-  n.tt.threshold.value = -16; n.tt.knee.value = 8; n.tt.ratio.value = 3.5; n.tt.attack.value = 0.004; n.tt.release.value = 0.12;
+  n.tt = new AudioWorkletNode(ctx, 'squash', { outputChannelCount: [2] }); // TikTok's squash (from the research, until we measure it)
+  n.codec = ctx.createBiquadFilter(); n.codec.type = 'lowpass'; n.codec.Q.value = 0.7; // the 128 kbps AAC re-encode drops the very top end
   n.sum = ctx.createGain();
   n.outMeter = new AudioWorkletNode(ctx, 'meter', { numberOfOutputs: 0 });
   n.play = ctx.createGain();
   let prev = n.input; n.eq.forEach(f => { prev.connect(f); prev = f; });
   prev.connect(n.lim); n.lim.connect(n.mixMeter); n.lim.connect(n.plat);
   n.plat.connect(n.dry); n.plat.connect(n.tt); n.tt.connect(n.wet); n.dry.connect(n.sum); n.wet.connect(n.sum);
-  n.sum.connect(n.outMeter); n.sum.connect(n.play); n.play.connect(ctx.destination);
+  n.sum.connect(n.codec); n.codec.connect(n.outMeter); n.codec.connect(n.play); n.play.connect(ctx.destination);
   n.mixMeter.port.onmessage = e => { PM.mix = e.data; platformGain(); PM.onStats && PM.onStats(); };
   n.outMeter.port.onmessage = e => { PM.out = e.data; };
   n.lim.port.onmessage = e => { PM.gr = PM.gr * 0.7 + e.data.gr * 0.3; };
@@ -41,7 +41,7 @@ function build() {
 
 /* ---- how each platform treats the song: the turn-down is worked out from the measured loudness ---- */
 const PLATFORM = { orig: m => 0, ig: m => Math.min(0, -14 - m), sp: m => Math.min(0, -14 - m), yt: m => Math.min(0, -14 - m),
-  am: m => Math.min(0, -16 - m), tt: m => -1.4 };
+  am: m => Math.min(0, -16 - m), tt: m => 0 }; // TikTok: no turn-down; its squash itself brings it 2-3 dB lower
 PM.mixLufs = () => PM.mix.I ?? (PM.mix.playing ? PM.mix.S : null);
 PM.platformDb = id => { const m = PM.mixLufs(); return m == null || !isFinite(m) ? 0 : PLATFORM[id](m); };
 function platformGain() {
@@ -50,6 +50,8 @@ function platformGain() {
   nodes.plat.gain.setTargetAtTime(Math.pow(10, db / 20), t, 0.25);
   const tt = PM.sel === 'tt';
   nodes.wet.gain.setTargetAtTime(tt ? 1 : 0, t, 0.03); nodes.dry.gain.setTargetAtTime(tt ? 0 : 1, t, 0.03);
+  const aac = PM.sel === 'ig' || tt; // Instagram and TikTok squeeze the file to 128 kbps AAC
+  nodes.codec.frequency.setTargetAtTime(aac ? 15500 : Math.min(22000, PM.ctx.sampleRate / 2 - 200), t, 0.03);
 }
 
 /* ---- settings from the screens -> the sound ---- */

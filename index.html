@@ -25,6 +25,8 @@
   #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #frame { position: relative; width: 62vw; height: 62vw; max-width: 280px; max-height: 280px; border: 3px solid rgba(255,255,255,.9); border-radius: 28px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); }
   #scanText { position: absolute; top: calc(env(safe-area-inset-top) + 40px); left: 0; right: 0; text-align: center; color: #fff; font-weight: 600; padding: 0 30px; }
+  #scanInfo { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 160px); left: 0; right: 0; text-align: center; color: rgba(255,255,255,.75); font-size: 12px; }
+  #scanType { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 104px); padding: 10px 22px; border: 0; border-radius: 22px; font: 500 14px -apple-system, sans-serif; background: rgba(255,255,255,.25); color: #fff; }
   #scanCancel { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 40px); padding: 14px 40px; border: 0; border-radius: 26px; font: 600 16px -apple-system, sans-serif; background: rgba(255,255,255,.9); }
 </style>
 <script src="./vendor/jsQR.js"></script>
@@ -40,6 +42,8 @@
 <div id="scan" class="over" hidden>
   <video id="cam" playsinline muted></video><div id="frame"></div>
   <div id="scanText">Point at the QR code on your computer.<br><small style="font-weight:500;opacity:.8">Phone and computer on the same Wi-Fi.</small></div>
+  <div id="scanInfo"></div>
+  <button id="scanType">Type the address instead</button>
   <button id="scanCancel">Cancel</button>
 </div>
 <div id="sheet" class="over" hidden><div class="card"><h2 id="sheetTitle"></h2><div id="sheetBody"></div><div id="sheetBtns"></div></div></div>
