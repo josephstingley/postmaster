@@ -1042,7 +1042,7 @@ function startScan() {
   const pc = new URLSearchParams(location.hash.slice(1)).get('pc'); // opened straight from the iPhone Camera app
   if (pc) { window.history.replaceState(null, '', location.pathname); return tryConnect(pc); }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return sheet("Can't open the camera", [location.protocol === 'https:' ? 'Open the iPhone Camera app and point it at the QR code instead.' : 'This is the old test copy of the app. Open <b>josephstingley.github.io/postmaster</b> in Safari and add that one to your Home Screen.'], [['OK', closeSheet, true]]);
-  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(s => {
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(s => {
     camStream = s; const v = $('cam'); v.srcObject = s; v.play();
     $('scan').hidden = false; window.PM_PAUSE = true; scanning = true; requestAnimationFrame(scanFrame);
   }).catch(err => sheet("Can't open the camera", ['Allow camera access: Settings → Safari → Camera → Allow. Or point the iPhone Camera app at the QR code instead.', '<small>(' + (err && err.name || 'error') + ')</small>'], [['OK', closeSheet, true]]));
@@ -1052,19 +1052,26 @@ function stopScan() {
   if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
 }
 const scanCv = document.createElement('canvas'), scanCtx = scanCv.getContext('2d', { willReadFrequently: true });
+let scanN = 0;
 function scanFrame() {
   if (!scanning) return;
   const v = $('cam');
   if (v.readyState >= 2 && v.videoWidth) {
-    const w = 480, h = Math.round(v.videoHeight / v.videoWidth * w); scanCv.width = w; scanCv.height = h;
-    scanCtx.drawImage(v, 0, 0, w, h);
-    const code = jsQR(scanCtx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+    const vw = v.videoWidth, vh = v.videoHeight, k = scanN++;
+    // take turns: a sharp close-up of the middle (where the frame is), then the whole picture
+    let sx, sy, sw, sh;
+    if (k % 2 === 0) { const s = Math.min(vw, vh) * 0.7; sx = (vw - s) / 2; sy = (vh - s) / 2; sw = sh = s; }
+    else { sx = 0; sy = 0; sw = vw; sh = vh; }
+    const sc = Math.min(1, 800 / Math.max(sw, sh)), w = Math.round(sw * sc), h = Math.round(sh * sc);
+    scanCv.width = w; scanCv.height = h;
+    scanCtx.drawImage(v, sx, sy, sw, sh, 0, 0, w, h);
+    const code = jsQR(scanCtx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: k % 4 === 3 ? 'attemptBoth' : 'dontInvert' });
     const m = code && code.data.match(/pc=([\d.]+:\d+)/);
     if (m) { stopScan(); if (navigator.vibrate) navigator.vibrate(30); return tryConnect(m[1]); }
+    if (code) $('scanText').firstChild.textContent = "That's not the Postmaster code. ";
   }
   requestAnimationFrame(scanFrame);
 }
-
 function tryConnect(host) {
   sheet('Connecting to your computer…', ['One second.']);
   PM.connect(host).then(() => {
