@@ -1037,18 +1037,20 @@ function closeSheet() { $('sheet').hidden = true; window.PM_PAUSE = false; }
 
 /* ---- Scan QR code ---- */
 let camStream = null, scanning = false;
+// the camera and the sound are kept apart: the iPhone can crash when sound starts while the camera is still winding down
 function startScan() {
-  PM.unlock();
   const pc = new URLSearchParams(location.hash.slice(1)).get('pc'); // opened straight from the iPhone Camera app
-  if (pc) { window.history.replaceState(null, '', location.pathname); return tryConnect(pc); }
+  if (pc) { window.history.replaceState(null, '', location.pathname); return found(pc); }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return sheet("Can't open the camera", [location.protocol === 'https:' ? 'Open the iPhone Camera app and point it at the QR code instead.' : 'This is the old test copy of the app. Open <b>josephstingley.github.io/postmaster</b> in Safari and add that one to your Home Screen.'], [['OK', closeSheet, true]]);
-  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(s => {
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(s => {
     camStream = s; const v = $('cam'); v.srcObject = s; v.play();
-    $('scan').hidden = false; window.PM_PAUSE = true; scanning = true; requestAnimationFrame(scanFrame);
+    $('scan').hidden = false; window.PM_PAUSE = true; showGlass(false); scanning = true; requestAnimationFrame(scanFrame);
   }).catch(err => sheet("Can't open the camera", ['Allow camera access: Settings → Safari → Camera → Allow. Or point the iPhone Camera app at the QR code instead.', '<small>(' + (err && err.name || 'error') + ')</small>'], [['OK', closeSheet, true]]));
 }
+function showGlass(on) { renderer.domElement.style.visibility = on ? 'visible' : 'hidden'; } // hide the 3D while the camera runs: saves memory
 function stopScan() {
-  scanning = false; $('scan').hidden = true; window.PM_PAUSE = false;
+  scanning = false; $('scan').hidden = true; window.PM_PAUSE = false; showGlass(true);
+  const v = $('cam'); v.pause(); v.srcObject = null;
   if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
 }
 const scanCv = document.createElement('canvas'), scanCtx = scanCv.getContext('2d', { willReadFrequently: true });
@@ -1067,24 +1069,32 @@ function scanFrame() {
     scanCtx.drawImage(v, sx, sy, sw, sh, 0, 0, w, h);
     const code = jsQR(scanCtx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: k % 4 === 3 ? 'attemptBoth' : 'dontInvert' });
     const m = code && code.data.match(/pc=([\d.]+:\d+)/);
-    if (m) { stopScan(); if (navigator.vibrate) navigator.vibrate(30); return tryConnect(m[1]); }
+    if (m) { stopScan(); return found(m[1]); }
     if (code) $('scanText').firstChild.textContent = "That's not the Postmaster code. ";
   }
   requestAnimationFrame(scanFrame);
 }
+// step 1 after the scan: check the computer answers (no sound yet)
+function found(host) {
+  sheet('Connecting to your computer…', ['One second.']);
+  setTimeout(() => PM.probe(host).then(() => sheet('Found your computer ✓', ['Tap to start listening.'],
+    [['Start listening', () => { PM.unlock(); tryConnect(host); }, true]])).catch(() => cantReach(host)), 600);
+}
+function cantReach(host) {
+  const ip = host.split(':')[0];
+  sheet("Can't reach your computer", [
+    'Your phone and computer have to be on the <b>same Wi-Fi</b>, or this won\'t work.',
+    'Postmaster has to be <b>open on your computer</b>.',
+    '<b>First time?</b> Do the one-time iPhone setup, then scan again.'],
+    [['One-time setup', () => { window.open('http://' + ip + ':5311/', '_blank'); }],
+     ['Try again', () => found(host), true], ['Close', closeSheet]]);
+}
+// step 2, from a tap on Start listening: sound on
 function tryConnect(host) {
   sheet('Connecting to your computer…', ['One second.']);
   PM.connect(host).then(() => {
     closeSheet(); state.play = true; screens.listen.refresh(); if (current !== 'listen') go('listen');
-  }).catch(() => {
-    const ip = host.split(':')[0];
-    sheet("Can't reach your computer", [
-      'Your phone and computer have to be on the <b>same Wi-Fi</b>, or this won\'t work.',
-      'Postmaster has to be <b>open on your computer</b>.',
-      '<b>First time?</b> Do the one-time iPhone setup, then scan again.'],
-      [['One-time setup', () => { window.open('http://' + ip + ':5311/', '_blank'); }],
-       ['Try again', () => tryConnect(host), true], ['Close', closeSheet]]);
-  });
+  }).catch(() => cantReach(host));
 }
 PM.onDrop = () => {
   state.play = false; screens.listen.refresh();

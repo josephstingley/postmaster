@@ -77,11 +77,18 @@ PM.setPlaying = function (on) {
 };
 
 /* ---- live: sound from the PC helper ---- */
+PM.urlFor = host => (location.protocol === 'https:' ? 'wss://' : 'ws://') + host.replace(/:5310$/, location.protocol === 'https:' ? ':5310' : ':5312');
+PM.probe = host => new Promise((resolve, reject) => { // is the computer there? (no sound involved)
+  let ws; try { ws = new WebSocket(PM.urlFor(host)); } catch (e) { return reject(e); }
+  const t = setTimeout(() => { try { ws.close(); } catch (e) {} reject(new Error('timeout')); }, 5000);
+  ws.onmessage = () => { clearTimeout(t); ws.onmessage = null; ws.close(); resolve(); };
+  ws.onerror = () => { clearTimeout(t); reject(new Error('cannot reach')); };
+});
 PM.connect = function (host) {
   return new Promise(async (resolve, reject) => {
     await ready;
     PM.disconnect();
-    const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + host.replace(/:5310$/, location.protocol === 'https:' ? ':5310' : ':5312');
+    const url = PM.urlFor(host);
     let ok = false, ws;
     try { ws = PM.ws = new WebSocket(url); } catch (e) { return reject(e); }
     ws.binaryType = 'arraybuffer';
