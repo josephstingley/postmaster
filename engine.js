@@ -50,8 +50,8 @@ function platformGain() {
   nodes.plat.gain.setTargetAtTime(Math.pow(10, db / 20), t, 0.25);
   const tt = PM.sel === 'tt';
   nodes.wet.gain.setTargetAtTime(tt ? 1 : 0, t, 0.03); nodes.dry.gain.setTargetAtTime(tt ? 0 : 1, t, 0.03);
-  const aac = PM.sel === 'ig' || tt; // Instagram and TikTok squeeze the file to 128 kbps AAC
-  nodes.codec.frequency.setTargetAtTime(aac ? 15500 : Math.min(22000, PM.ctx.sampleRate / 2 - 200), t, 0.03);
+  const aac = PM.sel === 'ig' || tt; // Instagram: measured on a Based reel (Dec 2026): ~70 kbps AAC, nothing above ~18 kHz, -14.1 LUFS, peaks -1.0
+  nodes.codec.frequency.setTargetAtTime(aac ? 18000 : Math.min(22000, PM.ctx.sampleRate / 2 - 200), t, 0.03);
 }
 
 /* ---- settings from the screens -> the sound ---- */
