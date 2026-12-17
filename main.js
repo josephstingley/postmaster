@@ -406,7 +406,7 @@ makeScreen('start', scr => {
   }));
   row(220, 236, () => {
     const g = glassPiece(195, 338, 350, 236, 44);
-    setPill(pill(g, 0, -60, 310, 74, () => gesture(startScan)), 'Scan QR code', true, { size: 19, weight: 600, onMat: knobMat });
+    setPill(gesturePill(pill(g, 0, -60, 310, 74, () => {}), startScan), 'Scan QR code', true, { size: 19, weight: 600, onMat: knobMat });
     flat(g, 0, 50, 320, 96, (ctx, w) => {
       text(ctx, 'Your phone and computer have to be on the', w / 2, 16, 13.5, 600, INK);
       text(ctx, "same Wi-Fi, or this won't work.", w / 2, 36, 13.5, 600, INK);
@@ -415,7 +415,7 @@ makeScreen('start', scr => {
   });
   row(490, 168, () => {
     const g = glassPiece(195, 574, 350, 168, 44);
-    setPill(pill(g, 0, -26, 310, 66, () => gesture(pickFile)), 'Upload a file', false, { size: 17, weight: 600 });
+    setPill(gesturePill(pill(g, 0, -26, 310, 66, () => {}), pickFile), 'Upload a file', false, { size: 17, weight: 600 });
     flat(g, 0, 48, 320, 30, (ctx, w, h) => text(ctx, 'Plays right on your phone. No computer needed.', w / 2, h / 2, 12, 500, GREY));
   });
 });
@@ -1007,13 +1007,20 @@ renderer.setAnimationLoop(() => {
 /* ============================================================
    Connecting: QR scanner, file upload, and the little messages
    ============================================================ */
-// iPhones only allow sound, the camera and the file picker from a real tap, so start-screen buttons run on the tap's end
-let gestureAction = null;
-function gesture(fn) { gestureAction = fn; }
-for (const ev of ['touchend', 'click']) addEventListener(ev, () => {
+// iPhones only open the camera, the file picker and sound from the very end of a real tap (touchend / click),
+// so these buttons are checked right there, not on pointerup like the rest of the glass
+function gesturePill(p, fn) { p.userData.gesture = fn; return p; }
+let lastGesture = 0;
+function onTapEnd(e) {
   if (PM.ctx) PM.ctx.resume();
-  if (gestureAction) { const f = gestureAction; gestureAction = null; f(); }
-});
+  const t = e.changedTouches ? e.changedTouches[0] : e;
+  if (!t || window.PM_PAUSE) return;
+  track({ clientX: t.clientX, clientY: t.clientY, pointerType: e.changedTouches ? 'touch' : 'mouse' });
+  const hit = pick();
+  if (hit && hit.userData.gesture && performance.now() - lastGesture > 700) { lastGesture = performance.now(); hit.userData.gesture(); }
+}
+addEventListener('touchend', onTapEnd);
+addEventListener('click', onTapEnd);
 
 const $ = id => document.getElementById(id);
 function sheet(title, lines = [], buttons = []) { // a calm message card over the glass
@@ -1034,11 +1041,11 @@ function startScan() {
   PM.unlock();
   const pc = new URLSearchParams(location.hash.slice(1)).get('pc'); // opened straight from the iPhone Camera app
   if (pc) { window.history.replaceState(null, '', location.pathname); return tryConnect(pc); }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return sheet("Can't open the camera", ['Open the iPhone Camera app and point it at the QR code instead.'], [['OK', closeSheet, true]]);
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return sheet("Can't open the camera", [location.protocol === 'https:' ? 'Open the iPhone Camera app and point it at the QR code instead.' : 'This is the old test copy of the app. Open <b>josephstingley.github.io/postmaster</b> in Safari and add that one to your Home Screen.'], [['OK', closeSheet, true]]);
   navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(s => {
     camStream = s; const v = $('cam'); v.srcObject = s; v.play();
     $('scan').hidden = false; window.PM_PAUSE = true; scanning = true; requestAnimationFrame(scanFrame);
-  }).catch(() => sheet("Can't open the camera", ['Allow camera access for Postmaster in Settings, or point the iPhone Camera app at the QR code.'], [['OK', closeSheet, true]]));
+  }).catch(err => sheet("Can't open the camera", ['Allow camera access: Settings → Safari → Camera → Allow. Or point the iPhone Camera app at the QR code instead.', '<small>(' + (err && err.name || 'error') + ')</small>'], [['OK', closeSheet, true]]));
 }
 function stopScan() {
   scanning = false; $('scan').hidden = true; window.PM_PAUSE = false;
