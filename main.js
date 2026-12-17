@@ -408,17 +408,18 @@ makeScreen('start', scr => {
     ctx.letterSpacing = '5px'; text(ctx, 'POSTMASTER', w / 2 + 2, 24, 19, 700, INK); ctx.letterSpacing = '0px';
     text(ctx, 'Hear your mix the way each app plays it', w / 2, 56, 13, 500, GREY);
   }));
-  row(220, 236, () => {
-    const g = glassPiece(195, 338, 350, 236, 44);
-    setPill(gesturePill(pill(g, 0, -60, 310, 74, () => {}), startScan), 'Scan QR code', true, { size: 19, weight: 600, onMat: knobMat });
-    flat(g, 0, 50, 320, 96, (ctx, w) => {
-      text(ctx, 'Your phone and computer have to be on the', w / 2, 16, 13.5, 600, INK);
-      text(ctx, "same Wi-Fi, or this won't work.", w / 2, 36, 13.5, 600, INK);
-      text(ctx, 'Open Postmaster on your computer to see the code.', w / 2, 70, 12, 500, GREY);
+  row(212, 270, () => {
+    const g = glassPiece(195, 347, 350, 270, 44);
+    setPill(gesturePill(pill(g, 0, -80, 310, 70, () => {}), startScan), 'Scan QR code', true, { size: 19, weight: 600, onMat: knobMat });
+    setPill(gesturePill(pill(g, 0, -10, 310, 54, () => {}), enterCode), 'Enter code', false, { size: 16, weight: 600 });
+    flat(g, 0, 78, 320, 90, (ctx, w) => {
+      text(ctx, 'Your phone and computer have to be on the', w / 2, 14, 13.5, 600, INK);
+      text(ctx, "same Wi-Fi, or this won't work.", w / 2, 34, 13.5, 600, INK);
+      text(ctx, 'Open Postmaster on your computer to see the code.', w / 2, 66, 12, 500, GREY);
     });
   });
-  row(490, 168, () => {
-    const g = glassPiece(195, 574, 350, 168, 44);
+  row(510, 168, () => {
+    const g = glassPiece(195, 594, 350, 168, 44);
     setPill(gesturePill(pill(g, 0, -26, 310, 66, () => {}), pickFile), 'Open a song', false, { size: 17, weight: 600 });
     flat(g, 0, 48, 320, 30, (ctx, w, h) => text(ctx, 'Plays right on your phone. No computer needed.', w / 2, h / 2, 12, 500, GREY));
   });
@@ -1026,7 +1027,7 @@ function onTapEnd(e) {
 addEventListener('touchend', onTapEnd);
 addEventListener('click', onTapEnd);
 
-const APP_V = 4; // shown on screen, so we can tell which version the phone is running
+const APP_V = 5; // shown on screen, so we can tell which version the phone is running
 const $ = id => document.getElementById(id);
 function sheet(title, lines = [], buttons = []) { // a calm message card over the glass
   $('sheetTitle').textContent = title;
@@ -1080,6 +1081,18 @@ function scanFrame() {
   } else if (scanN === 0) $('scanInfo').textContent = 'v' + APP_V + ' · waiting for the camera picture…';
   requestAnimationFrame(scanFrame);
 }
+// no camera needed: type the code the computer shows (1092 = 192.168.1.92)
+function enterCode() {
+  const a = prompt('Type the code shown on your computer:', localStorage.pmCode || '');
+  if (!a) return;
+  const t = a.trim();
+  let ip = null;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(t)) ip = t;
+  else if (/^\d{4,6}$/.test(t)) { const last = +t.slice(-3), third = +t.slice(0, -3); if (last < 256 && third < 256) ip = '192.168.' + third + '.' + last; }
+  if (!ip) return sheet("That code doesn't look right", ['It\'s the big number on the Postmaster window on your computer, like 1092.'], [['OK', closeSheet, true]]);
+  localStorage.pmCode = t;
+  found(ip + ':5310');
+}
 // backup: type the address shown on the computer
 function typeAddress() {
   stopScan();
@@ -1097,13 +1110,13 @@ function found(host) {
 }
 function cantReach(host, e) {
   const ip = host.split(':')[0];
-  sheet("Can't reach your computer", [
-    'Your phone and computer have to be on the <b>same Wi-Fi</b>, or this won\'t work.',
-    'Postmaster has to be <b>open on your computer</b>.',
-    '<b>First time?</b> Do the one-time iPhone setup, then scan again.',
-    '<small style="color:#9a9fab">v' + APP_V + ' · ' + host + ' · ' + (e && e.message || 'no answer') + '</small>'],
-    [['One-time setup', () => { window.open('http://' + ip + ':5311/', '_blank'); }],
-     ['Try again', () => found(host), true], ['Close', closeSheet]]);
+  sheet("Can't reach your computer yet", [
+    '<b>First time on this iPhone?</b> One more step: tap <b>One-time setup</b> below and follow it. Then come back and try again.',
+    '(If that button does nothing: open Safari and go to <b>' + ip + ':5311</b>.)',
+    'Already did it? Check both are on the <b>same Wi-Fi</b> and Postmaster is <b>open on your computer</b>.',
+    '<small style="color:#9a9fab">v' + APP_V + ' · ' + ip + ' · ' + (e && e.message || 'no answer') + '</small>'],
+    [['One-time setup', () => { window.open('http://' + ip + ':5311/', '_blank'); }, true],
+     ['Try again', () => found(host)], ['Close', closeSheet]]);
 }
 // step 2, from a tap on Start listening: sound on
 function tryConnect(host) {
